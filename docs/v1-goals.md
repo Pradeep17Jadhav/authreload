@@ -1,6 +1,6 @@
 # AuthReload v1: goals
 
-**Status: approved on 2026-12-30. The library is complete, and 1.0.0 is on npm. Still open: updating both apps from 0.1.0.**
+**Status: approved on 2026-12-30. The library is complete, 1.0.0 is on npm, and both apps use it.**
 
 This file says what version 1 has to do. It is the source for the implementation: when the code and this file
 disagree, one of them is wrong, and the owner decides which. Change a rule here first, then in the code.
