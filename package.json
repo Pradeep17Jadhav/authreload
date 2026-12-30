@@ -1,0 +1,81 @@
+{
+  "name": "authreload",
+  "version": "0.1.0",
+  "description": "Sign-in rules for Node.js apps: passkeys, passwords with authenticator codes, and recovery codes, on top of your own database.",
+  "keywords": [
+    "authentication",
+    "passkeys",
+    "webauthn",
+    "totp",
+    "2fa",
+    "two-factor",
+    "recovery-codes",
+    "nodejs",
+    "typescript"
+  ],
+  "license": "MIT",
+  "homepage": "https://github.com/Pradeep17Jadhav/authreload#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Pradeep17Jadhav/authreload.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Pradeep17Jadhav/authreload/issues"
+  },
+  "type": "module",
+  "sideEffects": false,
+  "engines": {
+    "node": ">=22.12"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./testing": {
+      "types": "./dist/testing/index.d.ts",
+      "default": "./dist/testing/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist",
+    "llms.txt",
+    "CHANGELOG.md"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "rimraf dist && tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:coverage": "vitest run --coverage",
+    "check:package": "publint --strict && attw --pack . --profile esm-only",
+    "verify": "npm run format:check && npm run lint && npm run typecheck && npm run build && npm test && npm run check:package",
+    "preversion": "npm run verify"
+  },
+  "dependencies": {
+    "@simplewebauthn/server": "^14.2.1"
+  },
+  "devDependencies": {
+    "@arethetypeswrong/cli": "^0.18.6",
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^22.20.8",
+    "@vitest/coverage-v8": "^5.1.2",
+    "eslint": "^10.17.0",
+    "globals": "^17.15.1",
+    "prettier": "^3.10.3",
+    "publint": "^0.3.25",
+    "rimraf": "^6.1.7",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.79.0",
+    "vitest": "^5.1.2"
+  }
+}

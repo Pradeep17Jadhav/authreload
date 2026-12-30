@@ -1,0 +1,305 @@
+# authreload
+
+> Sign-in rules for Node.js backends: passkeys, passwords with authenticator codes (TOTP) and recovery codes, on top of the
+> app's own database. This file is the complete guide for developers and AI agents. Every type also has comments in
+> `dist/*.d.ts`.
+
+- Server only. Node.js 22.12 or newer, ES modules, TypeScript types included.
+- It has no HTTP routes, sessions, cookies, database adapter, UI or email. The app writes those and calls authreload.
+- The security rules are fixed. There is no option to weaken one.
+
+## Rules
+
+| Rule | Action | What is accepted |
+| --- | --- | --- |
+| R1 | Sign in with a passkey | A passkey alone |
+| R2 | Sign in with a password | The password and a code, or the password and a recovery code |
+| R3 | Change the password | A passkey alone, or the current password and a code. Not a recovery code |
+| R4 | Replace a forgotten password | A passkey alone, or a code and a recovery code |
+| R5 | Add a method | A passkey, or the password with a code or a recovery code |
+| R6 | Add the very first method | The password alone |
+| R7 | Remove a method | The same as R5. The last method cannot be removed |
+| R8 | Renew the recovery codes | The same as R5 |
+| R9 | Password, but no method yet | Only R6. The user is not signed in until a method is set up |
+
+A "method" is a passkey or the authenticator app. A "code" is the six digits of the authenticator app.
+
+## Must do
+
+1. Create a session **only** for the `userId` in the result of `signInWithPasskey`, `signInWithCode`,
+   `signInWithRecoveryCode`, `finishFirstPasskey` or `finishFirstAuthenticator`. `signInWithPassword` does **not** sign in.
+2. Take `userId` and `sessionId` from the session, never from the request body.
+3. Take `origin` from the request's `Origin` header, never from the body.
+4. Limit requests per IP address on every endpoint that works without a session.
+5. Validate new passwords (length and so on) before calling. authreload only checks that they are not empty.
+6. Show recovery codes once, right after they are created. Never save or log them.
+7. Create the QR code of `uri` yourself, in the browser or on the server. Never send it to a QR code service.
+8. Never call `clearMethods` from a public endpoint.
+9. Run `checkStore` in the app's tests.
+
+## Set up
+
+```bash
+npm install authreload
+npm install @simplewebauthn/browser   # in the frontend
+```
+
+```ts
+import { createAuthReload } from "authreload";
+
+export const auth = createAuthReload({
+  appName: "Example",
+  origins: ["https://app.example.com"],
+  encryptionKey: process.env.AUTH_ENCRYPTION_KEY!,
+  store,
+  passwords: {
+    hash: (password) => bcrypt.hash(password, 12),
+    verify: (password, hash) => bcrypt.compare(password, hash),
+  },
+  sessions: {
+    endAll: (userId) => deleteSessions(userId),
+    endOthers: (userId, sessionId) => deleteSessions(userId, { except: sessionId }),
+  },
+});
+```
+
+| Option | What it is |
+| --- | --- |
+| `appName` | Shown in the passkey prompt and in the authenticator app |
+| `origins` | The allowed websites, exactly as browsers send them: no path, no slash at the end. `http` only for `localhost` |
+| `encryptionKey` | At least 32 random characters (`openssl rand -base64 32`), used for nothing else. Changing it makes every saved authenticator app unreadable |
+| `store` | Reads and saves records in the app's database, see below |
+| `passwords` | `hash(password)` and `verify(password, passwordHash)` |
+| `sessions` | `endAll(userId)` and `endOthers(userId, sessionId)` |
+| `readLegacySecret` | Optional: `(secret, userId) => bytes`. Decrypts authenticator secrets that the app saved before it used authreload |
+
+Leave `localhost` out of `origins` in production. Passkeys made on `localhost` do not count as a method on a public website.
+
+## Store
+
+Import the types `AuthStore`, `AuthAccount`, `StoredPasskey`, `StoredAuthenticator`, `StoredTries` and `StoredChallenge`.
+All functions are async. Return `null` for "not found", and plain objects with exactly the saved fields. Dates are `Date`.
+Let database errors through.
+
+| Function | What it does |
+| --- | --- |
+| `findAccount(identifier)` | `{ userId, label, passwordHash }` for what the user typed, or `null` |
+| `getAccount(userId)` | The same by id. `null` also for an account that may not sign in |
+| `savePasswordHash(userId, passwordHash)` | Saves it |
+| `listPasskeys(userId)` | All passkeys of the user |
+| `getPasskey(passkeyId)` | One passkey by id, whoever it belongs to |
+| `addPasskey(passkey)` | Saves it. `false` if the id exists for any user: **unique index on `id`** |
+| `savePasskeyUse(passkeyId, { counter, backedUp, lastUsedAt })` | Updates these fields |
+| `removePasskey(userId, passkeyId)` | Deletes it only if it belongs to the user |
+| `getAuthenticator(userId)` | `{ secret, lastStep, createdAt }` or `null` |
+| `saveAuthenticator(userId, authenticator)` | Saves it in place of an earlier one |
+| `takeAuthenticatorStep(userId, step)` | **Atomic.** Sets `lastStep` only if it is lower. Resolves with whether it did |
+| `removeAuthenticator(userId)` | Deletes it |
+| `listRecoveryCodes(userId)` | The saved hashes |
+| `saveRecoveryCodes(userId, hashes)` | Replaces all hashes |
+| `takeRecoveryCode(userId, hash)` | **Atomic.** Removes one hash. Resolves with whether it was there |
+| `getTries(key)` | `{ count, lockedUntil }` or `null` |
+| `saveTries(key, expectedCount, tries)` | **Atomic.** Saves only if `count` is still `expectedCount`; 0 means that no record exists. **Unique index on `key`** |
+| `clearTries(key)` | Deletes the record |
+| `addChallenge(challenge)` | Saves `{ id, userId, purpose, data, expiresAt }`. An expiry index on `expiresAt` cleans up |
+| `getChallenge(id)` | Reads it |
+| `takeChallenge(id)` | **Atomic.** Deletes it and returns it. Only one of several calls may get it |
+| `removeChallenges(userId)` | Deletes all of the user |
+
+Atomic means one database operation, never a read and then a write. With MongoDB:
+
+```ts
+const atomicPart = {
+  async takeAuthenticatorStep(userId, step) {
+    const filter = { userId, lastStep: { $lt: step } };
+    const result = await Authenticators.updateOne(filter, { $set: { lastStep: step } });
+    return result.modifiedCount === 1;
+  },
+  async takeRecoveryCode(userId, hash) {
+    const filter = { _id: userId, recoveryCodes: hash };
+    const result = await Users.updateOne(filter, { $pull: { recoveryCodes: hash } });
+    return result.modifiedCount === 1;
+  },
+  async saveTries(key, expectedCount, tries) {
+    if (expectedCount > 0) {
+      const result = await Tries.updateOne({ key, count: expectedCount }, { $set: tries });
+      return result.matchedCount === 1;
+    }
+    try {
+      await Tries.create({ key, ...tries });
+      return true;
+    } catch (error) {
+      if (error.code === 11000) return false; // Another request was faster.
+      throw error;
+    }
+  },
+  takeChallenge: (id) => Challenges.findOneAndDelete({ id }).lean(),
+};
+```
+
+Check the finished store against a test database, with two accounts:
+
+```ts
+import { checkStore } from "authreload/testing";
+
+await checkStore({ store, userId: ada.id, identifier: "ada", otherUserId: bob.id });
+```
+
+`createMemoryStore()` from `authreload/testing` is a complete store in memory for tests and demos. Never use it in production.
+
+## Sign in
+
+With a passkey, no username needed:
+
+```ts
+// 1. Server
+const { ticket, options } = await auth.startPasskeySignIn({ origin });
+// 2. Browser, with @simplewebauthn/browser
+const response = await startAuthentication({ optionsJSON: options });
+// 3. Server
+const { userId } = await auth.signInWithPasskey({ ticket, response, origin });
+await createSession(userId);
+```
+
+With a password:
+
+```ts
+const step = await auth.signInWithPassword({ identifier, password });
+
+if (step.status === "second_step") {
+  // step.methods: "code", "recovery_code", "passkey". Send step.ticket to the browser and ask for one.
+  const { userId, recoveryCodesLeft } = await auth.signInWithCode({ ticket: step.ticket, code });
+  // or: await auth.signInWithRecoveryCode({ ticket: step.ticket, recoveryCode });
+  await createSession(userId);
+}
+```
+
+- After `wrong_code`, the same ticket works again. After `invalid_ticket`, start with the password again.
+- If `methods` has `passkey`, offer signing in with a passkey instead. It needs its own `startPasskeySignIn`.
+- If `recoveryCodesLeft` is 0, ask the user to create new ones.
+
+## Set up the first method
+
+When `signInWithPassword` answers `setup_required`, the user must add a method before they are signed in:
+
+```ts
+// A passkey
+const prompt = await auth.startFirstPasskey({ ticket: step.ticket, origin });
+const response = await startRegistration({ optionsJSON: prompt.options }); // Browser
+const { userId, recoveryCodes } = await auth.finishFirstPasskey({
+  ticket: prompt.ticket, // The new ticket, not step.ticket
+  response,
+  origin,
+  name: "My phone",
+});
+
+// Or an authenticator app
+const setup = await auth.startFirstAuthenticator({ ticket: step.ticket });
+// Show setup.uri as a QR code and setup.secret as text, then ask for a code.
+const done = await auth.finishFirstAuthenticator({ ticket: setup.ticket, code });
+```
+
+Then create the session and show `recoveryCodes`. New users go the same way: the app creates the account with a password hash
+and calls `signInWithPassword`.
+
+## Actions of a signed-in user
+
+Each needs a `proof`:
+
+```ts
+type Proof =
+  | { type: "passkey"; ticket: string; response: AuthenticationResponseJSON; origin: string }
+  | { type: "code"; password: string; code: string }
+  | { type: "recovery_code"; password: string; recoveryCode: string } // Not for changePassword
+  | { type: "password"; password: string }; // Only to add the very first method
+```
+
+For a passkey proof, first call `startPasskeyProof({ userId, action, origin })`, where `action` is `change_password`,
+`add_method`, `remove_method` or `renew_recovery_codes`. Send `options` to `startAuthentication` in the browser. A proof for one
+action is refused for another.
+
+```ts
+await auth.getMethods({ userId }); // { passkeys, authenticator, recoveryCodesLeft }
+
+await auth.changePassword({ userId, sessionId, newPassword, proof }); // Ends the other sessions
+
+const passkeyPrompt = await auth.startAddPasskey({ userId, origin, proof });
+await auth.finishAddPasskey({ userId, ticket: passkeyPrompt.ticket, response, origin, name });
+
+const appPrompt = await auth.startAddAuthenticator({ userId, proof }); // Also replaces the current app
+await auth.finishAddAuthenticator({ userId, ticket: appPrompt.ticket, code });
+
+await auth.removePasskey({ userId, passkeyId, proof });
+await auth.removeAuthenticator({ userId, proof });
+const recoveryCodes = await auth.renewRecoveryCodes({ userId, proof });
+```
+
+`finishAddPasskey` and `finishAddAuthenticator` resolve with `recoveryCodes` when it was the first method, otherwise with `null`
+there. An account can have 10 passkeys and one authenticator app.
+
+## Forgotten password
+
+```ts
+// With a passkey
+const { ticket, options } = await auth.startPasskeyReset({ origin });
+const response = await startAuthentication({ optionsJSON: options }); // Browser
+await auth.resetPasswordWithPasskey({ ticket, response, origin, newPassword });
+
+// Or with a code and a recovery code
+await auth.resetPasswordWithCodes({ identifier, code, recoveryCode, newPassword });
+```
+
+Both end every session and do not sign the user in. `resetPasswordWithCodes` refuses with `reset_refused` for every reason, so
+show one text for all: "These details do not match, or there were too many tries. Try again later or use a passkey."
+
+Somebody who has lost everything needs the owner of the app: after checking who they are, run
+`auth.clearMethods({ userId })` from a script. Their password alone then lets them set up a first method.
+
+## Errors
+
+Every refusal is an `AuthError` with a `code`. Check with `isAuthError(error)`. Any other error comes from the app's own
+functions and is a server error. `message` is for developers; write your own texts for users.
+
+| Code | Meaning | Suggested status |
+| --- | --- | --- |
+| `invalid_input` | A value is missing or has the wrong type | 400 |
+| `origin_not_allowed` | The website is not in `origins` | 403 |
+| `wrong_credentials` | Unknown account or wrong password at sign-in | 401 |
+| `wrong_password` | Wrong current password of a signed-in user | 422 |
+| `wrong_code` | Wrong or used code, or recovery code | 422 |
+| `codes_locked` | Too many wrong tries. `error.retryAt` is a `Date` | 429 |
+| `passkey_refused` | The passkey was not accepted. `error.cause` has the reason for developers | 422 |
+| `invalid_ticket` | Expired, used or unknown ticket. Start the step again | 410 |
+| `proof_not_accepted` | The rules do not allow this proof here | 403 |
+| `reset_refused` | Any reason why codes did not reset a password | 422 |
+| `account_not_found` | No account with this user id | 404 |
+| `method_not_found` | The account has no such passkey or authenticator | 404 |
+| `last_method` | The last method cannot be removed | 409 |
+| `too_many_passkeys` | The account already has 10 passkeys | 409 |
+| `passkey_exists` | The passkey is already saved | 409 |
+| `authenticator_unreadable` | `encryptionKey` was changed. The app is set up wrongly | 500 |
+
+```ts
+app.use((error, request, response, next) => {
+  if (!isAuthError(error)) return next(error);
+  response.status(STATUS[error.code]).json({ code: error.code, retryAt: error.retryAt });
+});
+```
+
+## Limits
+
+- 10 wrong tries in a row lock codes and passwords of a known user for 15 minutes, then twice as long each time, up to 24 hours.
+- Forgotten passwords have their own count: 5 tries, then 1 hour, doubling up to 24 hours.
+- A lock never blocks a passkey.
+- Tickets work once and last 5 minutes, or 10 for setting up.
+- Wrong passwords in `signInWithPassword` are not counted. Limit them per IP address.
+
+## Moving an existing app
+
+- Password hashes stay as they are, through `passwords.verify`.
+- Passkeys stay valid if the host stays the same. `publicKey` is the COSE key in base64url, `rpId` is the host.
+- Authenticator apps stay valid with `readLegacySecret`, which returns the decrypted bytes, not base32 text. After the next
+  right code the secret is saved in the new format. If the app has not saved the last used step, use 0 for `lastStep`.
+- Recovery codes stay valid if their saved hash is SHA-256 in hex of the code in upper case without spaces or dashes, with O
+  written as 0, and I and L as 1. Otherwise ask users to create new ones.
+- Users who have a method but no recovery codes cannot use `resetPasswordWithCodes`. Ask them to create codes after signing in.

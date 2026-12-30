@@ -1,0 +1,69 @@
+# AGENTS.md
+
+Instructions for AI agents working in this repository.
+
+AuthReload is a TypeScript library for Node.js backends that holds the sign-in rules shared by MoneyReload and
+TradingReload. It is published to npm as `authreload`.
+
+## Before you write code
+
+1. **Read [`docs/v1-goals.md`](./docs/v1-goals.md) completely.** It has the rules (R1 to R9), the security requirements
+   and what is out of scope. Every implementation starts from that file.
+2. **Check its status line** for what is done and what is still open.
+3. If a task disagrees with that file, or the file does not answer a question, ask the owner. Do not choose a security
+   rule yourself. When a rule changes, change that file first.
+
+## Where things are
+
+| Path                | What it is                                                    |
+| ------------------- | ------------------------------------------------------------- |
+| `src/index.ts`      | The public API. It only re-exports.                           |
+| `src/auth.ts`       | `AuthReload`: every public function with its documentation    |
+| `src/store.ts`      | `AuthStore`: what an app provides to read and save            |
+| `src/proof.ts`      | Which proof each action accepts (R3, R5 to R8)                |
+| `src/sign-in.ts`    | R1, R2 and R9                                                 |
+| `src/passwords.ts`  | R3 and R4                                                     |
+| `src/manage.ts`     | Adding and removing methods, recovery codes (R5 to R8)        |
+| `src/crypto/`       | Codes, recovery codes and encryption, without storage         |
+| `src/testing/`      | `authreload/testing`: helpers for an app's tests              |
+| `tests/`            | Tests of the rules, the security requirements and the package |
+| `docs/v1-goals.md`  | What version 1 has to do                                      |
+| `README.md`         | The npm page. For people who use the library.                 |
+| `llms.txt`          | The complete guide in the package, for people and AI agents   |
+| `DEVELOPMENT.md`    | For people who work on the library: setup, scripts, releasing |
+| `../authreload-ui/` | The website, its own repository. Do not change it from here.  |
+
+MoneyReload and TradingReload, in the folders next to `AuthReload`, show how things work today. They are **read only**
+when working here. Never open or copy their `.env` files.
+
+## Rules for the code
+
+- **Security rules are not options.** An app sets its name, addresses, key and storage. It cannot weaken a rule.
+- **No own cryptography.** Use `node:crypto`, and `@simplewebauthn/server` for WebAuthn.
+- **No new runtime dependency.** `@simplewebauthn/server` is the only one, and `tests/package.test.ts` checks it.
+- **Nothing of one app in here.** No Express, Mongoose or app names. The app connects its own through the interfaces.
+- **Count a try before checking it**, and make every "works once" step one atomic store operation.
+- **Compare secrets in constant time**, and let every refusal that a stranger can see look the same.
+- **Never put a password, code, ticket or secret in a log or an error message.**
+- No `any`, no `console`, no default exports. Imports end in `.js`.
+- Prefer small, plain functions. Comment only what the code cannot say, such as why a check comes first.
+
+## Tests
+
+- Tests of one file sit beside it as `src/**/*.test.ts`. The rules are in `tests/rules.test.ts`, and the security
+  requirements in `tests/security.test.ts`. They use only the public API, with real passkey answers from
+  `tests/support/software-passkey.ts`.
+- Every rule needs a test for what it accepts and one for each thing it refuses. Start the name with the rule:
+  `R4 refuses a code alone`.
+- Fix a bug by first writing the test that shows it.
+- Never weaken or skip a test to make it pass.
+
+## Before you finish
+
+- `npm run verify` passes.
+- `CHANGELOG.md` has an entry under `[Unreleased]` for everything that a user of the library notices.
+- The comments of everything exported say what it does, returns and throws. Editors show them, and they are what apps and
+  their AI agents read. `llms.txt` says the same, and a test checks that it names every function and error code.
+- `README.md` is right, and has only what a user of the package needs. Scripts, repository layout and plans go into
+  `DEVELOPMENT.md` or `docs/`. Do not describe a feature as working before it is.
+- Commit, push, tag or publish **only when the owner asks for it**.
