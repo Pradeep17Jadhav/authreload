@@ -1,6 +1,12 @@
-import { openChallenge, ownerOf, readChallenge, SETUP_MS, takeChallenge } from "./challenges.js";
+import {
+  ownerOf,
+  openProvenChallenge,
+  readChallenge,
+  SETUP_MS,
+  takeChallenge,
+} from "./challenges.js";
 import { useCode, useRecoveryCode } from "./codes.js";
-import { requireAccount, requireText, type Context } from "./context.js";
+import { isYes, requireAccount, requireText, type Context } from "./context.js";
 import { AuthError } from "./errors.js";
 import { countMethods, counts, loadMethods } from "./methods.js";
 import { acceptPasskey, askForPasskey } from "./passkeys.js";
@@ -46,13 +52,14 @@ export async function signInWithPassword(
     ctx.store.findAccount(identifier),
     ctx.decoyHash(),
   ]);
-  const isRight = await ctx.passwords.verify(password, account?.passwordHash ?? decoyHash);
+  const isRight = isYes(await ctx.passwords.verify(password, account?.passwordHash ?? decoyHash));
   if (!account?.passwordHash || !isRight) throw new AuthError("wrong_credentials");
 
   const { userId } = account;
   const methods = await loadMethods(ctx, userId);
   if (countMethods(ctx, methods) === 0) {
-    const ticket = await openChallenge(ctx, { purpose: "setup", userId, lifetimeMs: SETUP_MS });
+    const setup = { purpose: "setup", lifetimeMs: SETUP_MS } as const;
+    const ticket = await openProvenChallenge(ctx, account, setup, "wrong_credentials");
     return { status: "setup_required", ...ticket };
   }
 
@@ -60,7 +67,8 @@ export async function signInWithPassword(
   if (methods.authenticator) accepted.push("code");
   if ((await ctx.store.listRecoveryCodes(userId)).length > 0) accepted.push("recovery_code");
   if (methods.passkeys.some((passkey) => counts(ctx, passkey))) accepted.push("passkey");
-  const ticket = await openChallenge(ctx, { purpose: "second_step", userId });
+  const secondStep = { purpose: "second_step" } as const;
+  const ticket = await openProvenChallenge(ctx, account, secondStep, "wrong_credentials");
   return { status: "second_step", methods: accepted, ...ticket };
 }
 

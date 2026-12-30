@@ -1,5 +1,5 @@
 import { useCode, useRecoveryCode } from "./codes.js";
-import { requireAccount, requireText, type Context } from "./context.js";
+import { isYes, requireAccount, requireText, type Context } from "./context.js";
 import { AuthError } from "./errors.js";
 import { countMethods, loadMethods } from "./methods.js";
 import { acceptPasskey, askForPasskey } from "./passkeys.js";
@@ -36,7 +36,8 @@ export async function checkFirst(ctx: Context, userId: string): Promise<void> {
 
 async function checkPassword(ctx: Context, account: AuthAccount, password: string): Promise<void> {
   const { passwordHash } = account;
-  const isRight = passwordHash !== null && (await ctx.passwords.verify(password, passwordHash));
+  const isRight =
+    passwordHash !== null && isYes(await ctx.passwords.verify(password, passwordHash));
   if (!isRight) throw new AuthError("wrong_password");
 }
 

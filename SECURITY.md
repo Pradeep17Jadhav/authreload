@@ -2,7 +2,10 @@
 
 ## Supported versions
 
-Fixes go into the newest version on npm. Before 1.0.0, there are no fixes for older versions.
+| Version | Gets security fixes        |
+| ------- | -------------------------- |
+| 1.x     | Yes, in the newest version |
+| 0.x     | No. Please update to 1.0.0 |
 
 ## Report a problem
 

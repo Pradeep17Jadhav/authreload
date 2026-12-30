@@ -1,6 +1,6 @@
 # AuthReload v1: goals
 
-**Status: approved on 2026-12-30. The library is implemented in 0.1.0. Moving the two apps onto it is still open.**
+**Status: approved on 2026-12-30. The library is complete, and 1.0.0 is on npm. Still open: updating both apps from 0.1.0.**
 
 This file says what version 1 has to do. It is the source for the implementation: when the code and this file
 disagree, one of them is wrong, and the owner decides which. Change a rule here first, then in the code.
@@ -71,6 +71,8 @@ work (R2), and then a new method can be added (R5).
 - After a password changes (R3), every other session of the user ends.
 - After a forgotten password is replaced (R4), every session of the user ends.
 - After either, every open challenge of the user stops working.
+- The same happens after a method is removed, the authenticator app is replaced or the recovery codes are renewed.
+  Otherwise somebody with a lost device could still finish adding a method of their own.
 - Recovery codes are created together with the first method. There are 8, each works once, and they are shown once.
 
 ## Security requirements
@@ -82,6 +84,9 @@ work (R2), and then a new method can be added (R5).
 - Passkeys are discoverable, so that sign-in needs no username.
 - The website address is taken from the request's origin and accepted only from the app's list.
 - `@simplewebauthn/server` does the WebAuthn checks. AuthReload does not write its own.
+- An answer that was given while the website was shown inside another website is refused.
+- Only a passkey made on `localhost` is left out when methods are counted, and only on a public website (Q4). Any other
+  counts, whatever is in `origins`, so that a wrong setting cannot make a password alone enough.
 
 ### Authenticator codes
 
@@ -90,6 +95,8 @@ work (R2), and then a new method can be added (R5).
 - A code works once, also when it is sent twice at the same moment.
 - The secret is encrypted with AES-256-GCM and bound to the user, with a key that is used for nothing else.
 - A new app replaces the old one only after it has shown a right code.
+- The key can be replaced. Earlier keys only read, and each secret moves to the new key after the next right code.
+- A key that is too short, or plainly not random, is refused when the server starts.
 
 ### Recovery codes
 
@@ -111,10 +118,23 @@ work (R2), and then a new method can be added (R5).
 - It works once, for 5 minutes. Setting up a first method gets 10 minutes.
 - Only a hash of the ticket is stored.
 
+### Requests at the same moment
+
+- Changes to the methods, recovery codes and password of one account run one at a time. Two requests can therefore not
+  both add a "first" method, remove the last two methods, or go over the highest number of passkeys.
+- A password that is replaced while it is being checked does not open a step.
+
+### Mistakes in the app
+
+- A missing function or a wrong setting is refused when the server starts.
+- Only `true` from the app's functions counts as a yes. An object, such as a database result, does not.
+- Sessions end after a password changed, even if a step before that failed.
+
 ### What a stranger can learn
 
 - An unknown account and a wrong password get the same answer in about the same time.
-- For a forgotten password, every refusal looks the same: unknown account, no method, wrong code, or locked.
+- For a forgotten password, every refusal looks the same: unknown account, no method, wrong code, or locked. It
+  also takes the same time.
 - Which second step an account has is told only after the right password.
 
 ### Logging
@@ -178,7 +198,8 @@ test helpers check this, because a store that gets it wrong still looks fine in 
 
 ## Decisions where the two apps differ
 
-The owner left these to the implementation on 2026-12-30, so 0.1.0 does what the last column says. Each can still be changed.
+The owner left these to the implementation on 2026-12-30, so the library does what the last column says. Since 1.0.0, changing one
+needs a new major version if it breaks an app.
 
 | #   | Question                                                                                                  | Decision                                                                                                     |
 | --- | --------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |

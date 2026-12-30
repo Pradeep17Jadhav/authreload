@@ -63,3 +63,17 @@ it("finds a store that mixes up users or loses fields", async () => {
   }));
   await expect(result).rejects.toThrow(/getPasskey: did not give back[^]*removeChallenges/);
 });
+
+it("finds a store that answers loosely", async () => {
+  const result = check((store) => ({
+    getPasskey: async (id) => (await store.getPasskey(id)) ?? store.getPasskey(id.toLowerCase()),
+    takeAuthenticatorStep: async (userId, step) =>
+      (await store.getAuthenticator(userId)) ? store.takeAuthenticatorStep(userId, step) : true,
+    saveTries: async (key, expectedCount, tries) =>
+      (await store.saveTries(key, expectedCount, tries)) ||
+      ((await store.getTries(key)) === null && store.saveTries(key, 0, tries)),
+  }));
+  await expect(result).rejects.toThrow(
+    /upper and lower case[^]*without an authenticator[^]*count that is not there/
+  );
+});

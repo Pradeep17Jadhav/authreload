@@ -19,6 +19,8 @@ interface Behavior {
   origin?: string;
   /** Whether the person showed a fingerprint, face or PIN. */
   isUserVerified?: boolean;
+  /** Whether the website was shown inside a page of another website. */
+  isFramed?: boolean;
 }
 
 /** An authenticator that makes real, signed WebAuthn answers, as a phone or a password manager does. */
@@ -103,8 +105,9 @@ export class SoftwarePasskey {
     return Buffer.concat([sha256(rpId), Buffer.from([allFlags]), counter]);
   }
 
-  #clientData(type: string, challenge: string, { origin = this.#origin }: Behavior): string {
-    const data = JSON.stringify({ type, challenge, origin, crossOrigin: false });
+  #clientData(type: string, challenge: string, behavior: Behavior): string {
+    const { origin = this.#origin, isFramed = false } = behavior;
+    const data = JSON.stringify({ type, challenge, origin, crossOrigin: isFramed });
     return base64url(Buffer.from(data));
   }
 }

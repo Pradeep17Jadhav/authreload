@@ -1,6 +1,6 @@
 {
   "name": "authreload",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "Sign-in rules for Node.js apps: passkeys, passwords with authenticator codes, and recovery codes, on top of your own database.",
   "keywords": [
     "authentication",
@@ -59,7 +59,8 @@
     "test:coverage": "vitest run --coverage",
     "check:package": "publint --strict && attw --pack . --profile esm-only",
     "verify": "npm run format:check && npm run lint && npm run typecheck && npm run build && npm test && npm run check:package",
-    "preversion": "npm run verify"
+    "preversion": "npm run verify",
+    "prepublishOnly": "npm run verify"
   },
   "dependencies": {
     "@simplewebauthn/server": "^14.2.1"

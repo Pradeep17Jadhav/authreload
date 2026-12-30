@@ -36,6 +36,10 @@ A "method" is a passkey or the authenticator app. A "code" is the six digits of 
 7. Create the QR code of `uri` yourself, in the browser or on the server. Never send it to a QR code service.
 8. Never call `clearMethods` from a public endpoint.
 9. Run `checkStore` in the app's tests.
+10. Refuse to be shown inside other websites: send `Content-Security-Policy: frame-ancestors 'none'`. authreload refuses passkey
+    answers from a framed page.
+11. Set a highest length for new passwords that fits the hash. bcrypt reads only the first 72 bytes and ignores the rest.
+12. Tell the user, for example by email, when their password or a sign-in method changed. authreload sends nothing.
 
 ## Set up
 
@@ -67,7 +71,8 @@ export const auth = createAuthReload({
 | --- | --- |
 | `appName` | Shown in the passkey prompt and in the authenticator app |
 | `origins` | The allowed websites, exactly as browsers send them: no path, no slash at the end. `http` only for `localhost` |
-| `encryptionKey` | At least 32 random characters (`openssl rand -base64 32`), used for nothing else. Changing it makes every saved authenticator app unreadable |
+| `encryptionKey` | At least 32 random characters (`openssl rand -base64 32`), used for nothing else. To replace it, see "Replacing the encryption key" |
+| `previousEncryptionKeys` | Optional: earlier values of `encryptionKey`, only for reading |
 | `store` | Reads and saves records in the app's database, see below |
 | `passwords` | `hash(password)` and `verify(password, passwordHash)` |
 | `sessions` | `endAll(userId)` and `endOthers(userId, sessionId)` |
@@ -79,7 +84,7 @@ Leave `localhost` out of `origins` in production. Passkeys made on `localhost` d
 
 Import the types `AuthStore`, `AuthAccount`, `StoredPasskey`, `StoredAuthenticator`, `StoredTries` and `StoredChallenge`.
 All functions are async. Return `null` for "not found", and plain objects with exactly the saved fields. Dates are `Date`.
-Let database errors through.
+Let database errors through. Where a function says whether it did something, only `true` counts as a yes, never an object.
 
 | Function | What it does |
 | --- | --- |
@@ -98,7 +103,7 @@ Let database errors through.
 | `listRecoveryCodes(userId)` | The saved hashes |
 | `saveRecoveryCodes(userId, hashes)` | Replaces all hashes |
 | `takeRecoveryCode(userId, hash)` | **Atomic.** Removes one hash. Resolves with whether it was there |
-| `getTries(key)` | `{ count, lockedUntil }` or `null` |
+| `getTries(key)` | `{ count, lockedUntil }` or `null`. Also used to run one change to an account at a time |
 | `saveTries(key, expectedCount, tries)` | **Atomic.** Saves only if `count` is still `expectedCount`; 0 means that no record exists. **Unique index on `key`** |
 | `clearTries(key)` | Deletes the record |
 | `addChallenge(challenge)` | Saves `{ id, userId, purpose, data, expiresAt }`. An expiry index on `expiresAt` cleans up |
@@ -267,7 +272,7 @@ functions and is a server error. `message` is for developers; write your own tex
 | `wrong_credentials` | Unknown account or wrong password at sign-in | 401 |
 | `wrong_password` | Wrong current password of a signed-in user | 422 |
 | `wrong_code` | Wrong or used code, or recovery code | 422 |
-| `codes_locked` | Too many wrong tries. `error.retryAt` is a `Date` | 429 |
+| `codes_locked` | Too many wrong tries, or too many changes at once. `error.retryAt` is a `Date` | 429 |
 | `passkey_refused` | The passkey was not accepted. `error.cause` has the reason for developers | 422 |
 | `invalid_ticket` | Expired, used or unknown ticket. Start the step again | 410 |
 | `proof_not_accepted` | The rules do not allow this proof here | 403 |
@@ -277,7 +282,7 @@ functions and is a server error. `message` is for developers; write your own tex
 | `last_method` | The last method cannot be removed | 409 |
 | `too_many_passkeys` | The account already has 10 passkeys | 409 |
 | `passkey_exists` | The passkey is already saved | 409 |
-| `authenticator_unreadable` | `encryptionKey` was changed. The app is set up wrongly | 500 |
+| `authenticator_unreadable` | `encryptionKey` was changed without `previousEncryptionKeys`. The app is set up wrongly | 500 |
 
 ```ts
 app.use((error, request, response, next) => {
@@ -291,14 +296,32 @@ app.use((error, request, response, next) => {
 - 10 wrong tries in a row lock codes and passwords of a known user for 15 minutes, then twice as long each time, up to 24 hours.
 - Forgotten passwords have their own count: 5 tries, then 1 hour, doubling up to 24 hours.
 - A lock never blocks a passkey.
-- Tickets work once and last 5 minutes, or 10 for setting up.
+- Tickets work once and last 5 minutes, or 10 for setting up. All open tickets of a user end when the password changes, a method
+  is removed, the authenticator app is replaced or the recovery codes are renewed.
+- Changes to one account run one at a time. `resetPasswordWithCodes` answers a refusal at least 250 ms after hashing.
 - Wrong passwords in `signInWithPassword` are not counted. Limit them per IP address.
+
+## Replacing the encryption key
+
+If the key may have leaked, create a new one and keep the old one for reading:
+
+```ts
+encryptionKey: process.env.AUTH_ENCRYPTION_KEY!, // The new one
+previousEncryptionKeys: [process.env.AUTH_ENCRYPTION_KEY_OLD!],
+```
+
+- Each authenticator secret is saved with the new key after the next right code of its user.
+- Passkeys, passwords and recovery codes do not depend on the key.
+- Take the old key out after a while. Who has not used a code by then gets `authenticator_unreadable`, signs in with a passkey or
+  a recovery code, and sets up the app again.
+- If the database leaked together with the key, the secrets themselves are known. Then ask users to set up the authenticator app
+  again: a new key alone does not help.
 
 ## Moving an existing app
 
 - Password hashes stay as they are, through `passwords.verify`.
 - Passkeys stay valid if the host stays the same. `publicKey` is the COSE key in base64url, `rpId` is the host.
-- Authenticator apps stay valid with `readLegacySecret`, which returns the decrypted bytes, not base32 text. After the next
+- Authenticator apps stay valid with `readLegacySecret`, which returns the decrypted bytes (at least 10), not base32 text. After the next
   right code the secret is saved in the new format. If the app has not saved the last used step, use 0 for `lastStep`.
 - Recovery codes stay valid if their saved hash is SHA-256 in hex of the code in upper case without spaces or dashes, with O
   written as 0, and I and L as 1. Otherwise ask users to create new ones.

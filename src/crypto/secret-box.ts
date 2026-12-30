@@ -7,16 +7,44 @@ const TAG_BYTES = 16;
 /** Encrypts authenticator secrets. Each is bound to its user, so it is useless in another account. */
 export interface SecretBox {
   seal(secret: Uint8Array, userId: string): string;
-  /** Throws when the key is another one or the text was changed. */
+  /** Throws when no key fits or the text was changed. */
   open(sealed: string, userId: string): Uint8Array;
   /** Whether this box wrote the text, as opposed to the app before it used AuthReload. */
   isSealed(text: string): boolean;
+  /** Whether the text is sealed with the newest key, so that it can stay as it is. */
+  isCurrent(text: string, userId: string): boolean;
 }
 
-export function createSecretBox(encryptionKey: string): SecretBox {
-  const key = Buffer.from(
-    hkdfSync("sha256", encryptionKey, "", "authreload:authenticator-secret", 32)
-  );
+const deriveKey = (encryptionKey: string): Buffer =>
+  Buffer.from(hkdfSync("sha256", encryptionKey, "", "authreload:authenticator-secret", 32));
+
+function openWith(key: Buffer, sealed: string, userId: string): Uint8Array {
+  const [iv, tag, data] = sealed
+    .split(".")
+    .slice(1)
+    .map((part) => Buffer.from(part, "base64url"));
+  if (!iv || !tag || !data) throw new Error("Not a sealed secret");
+  const decipher = createDecipheriv(ALGORITHM, key, iv, { authTagLength: TAG_BYTES });
+  decipher.setAAD(Buffer.from(userId)).setAuthTag(tag);
+  return Buffer.concat([decipher.update(data), decipher.final()]);
+}
+
+/** Seals with `encryptionKey`, and also opens what one of the `earlierKeys` sealed. */
+export function createSecretBox(
+  encryptionKey: string,
+  earlierKeys: readonly string[] = []
+): SecretBox {
+  const key = deriveKey(encryptionKey);
+  const earlier = earlierKeys.map(deriveKey);
+
+  const canOpen = (candidate: Buffer, sealed: string, userId: string): boolean => {
+    try {
+      openWith(candidate, sealed, userId);
+      return true;
+    } catch {
+      return false;
+    }
+  };
 
   return {
     seal(secret, userId) {
@@ -29,16 +57,11 @@ export function createSecretBox(encryptionKey: string): SecretBox {
     },
 
     open(sealed, userId) {
-      const [iv, tag, data] = sealed
-        .split(".")
-        .slice(1)
-        .map((part) => Buffer.from(part, "base64url"));
-      if (!iv || !tag || !data) throw new Error("Not a sealed secret");
-      const decipher = createDecipheriv(ALGORITHM, key, iv, { authTagLength: TAG_BYTES });
-      decipher.setAAD(Buffer.from(userId)).setAuthTag(tag);
-      return Buffer.concat([decipher.update(data), decipher.final()]);
+      const fitting = earlier.find((candidate) => canOpen(candidate, sealed, userId));
+      return openWith(fitting ?? key, sealed, userId);
     },
 
     isSealed: (text) => text.startsWith(`${VERSION}.`),
+    isCurrent: (text, userId) => canOpen(key, text, userId),
   };
 }

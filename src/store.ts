@@ -60,12 +60,14 @@ export interface StoredChallenge {
 /**
  * How AuthReload reads and saves its records in **your** database. You write these functions once.
  *
- * Three things matter:
+ * Four things matter:
  *
  * 1. Functions that start with `take`, and `saveTries`, must be **one atomic database operation**,
  *    never a read followed by a write. That is what makes a code work only once.
  * 2. Return `null` for something that does not exist, and exactly the fields that were saved.
- * 3. Do not catch database errors. AuthReload then refuses, instead of letting somebody in.
+ * 3. Answer with `true` or `false` where it says so. Anything else, such as the result object of the
+ *    database, counts as a no.
+ * 4. Do not catch database errors. AuthReload then refuses, instead of letting somebody in.
  *
  * Check yours with `checkStore` from `authreload/testing`: a store that gets the first point wrong
  * looks fine in ordinary use.
@@ -137,7 +139,10 @@ export interface AuthStore {
    */
   takeRecoveryCode(userId: string, hash: string): Promise<boolean>;
 
-  /** The tries for this key, or `null` when there are none. */
+  /**
+   * The tries for this key, or `null` when there are none. AuthReload chooses the keys: besides counting
+   * wrong tries, it uses them to run one change to an account at a time.
+   */
   getTries(key: string): Promise<StoredTries | null>;
   /**
    * **Atomic.** Saves `tries` only if the saved `count` is still `expectedCount`. An

@@ -12,6 +12,8 @@ import { SoftwarePasskey } from "./software-passkey.js";
 
 export const ORIGIN = "https://app.example.com";
 export const LOCAL_ORIGIN = "http://localhost:3000";
+/** Not a real key. Only its form matters here. */
+export const KEY = "test-key-0123456789-abcdefghijkl";
 export const PASSWORD = "correct horse";
 export const NEW_PASSWORD = "battery staple";
 
@@ -46,7 +48,7 @@ export function createApp(options: Partial<AuthReloadOptions> = {}) {
   const auth = createAuthReload({
     appName: "Example App",
     origins: [ORIGIN, LOCAL_ORIGIN],
-    encryptionKey: "k".repeat(32),
+    encryptionKey: KEY,
     store,
     passwords: {
       hash: (password) => Promise.resolve(`hash:${password}`),

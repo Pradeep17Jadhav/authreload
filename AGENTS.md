@@ -15,23 +15,26 @@ TradingReload. It is published to npm as `authreload`.
 
 ## Where things are
 
-| Path                | What it is                                                    |
-| ------------------- | ------------------------------------------------------------- |
-| `src/index.ts`      | The public API. It only re-exports.                           |
-| `src/auth.ts`       | `AuthReload`: every public function with its documentation    |
-| `src/store.ts`      | `AuthStore`: what an app provides to read and save            |
-| `src/proof.ts`      | Which proof each action accepts (R3, R5 to R8)                |
-| `src/sign-in.ts`    | R1, R2 and R9                                                 |
-| `src/passwords.ts`  | R3 and R4                                                     |
-| `src/manage.ts`     | Adding and removing methods, recovery codes (R5 to R8)        |
-| `src/crypto/`       | Codes, recovery codes and encryption, without storage         |
-| `src/testing/`      | `authreload/testing`: helpers for an app's tests              |
-| `tests/`            | Tests of the rules, the security requirements and the package |
-| `docs/v1-goals.md`  | What version 1 has to do                                      |
-| `README.md`         | The npm page. For people who use the library.                 |
-| `llms.txt`          | The complete guide in the package, for people and AI agents   |
-| `DEVELOPMENT.md`    | For people who work on the library: setup, scripts, releasing |
-| `../authreload-ui/` | The website, its own repository. Do not change it from here.  |
+| Path                  | What it is                                                    |
+| --------------------- | ------------------------------------------------------------- |
+| `src/index.ts`        | The public API. It only re-exports.                           |
+| `src/auth.ts`         | `AuthReload`: every public function with its documentation    |
+| `src/store.ts`        | `AuthStore`: what an app provides to read and save            |
+| `src/proof.ts`        | Which proof each action accepts (R3, R5 to R8)                |
+| `src/sign-in.ts`      | R1, R2 and R9                                                 |
+| `src/passwords.ts`    | R3 and R4                                                     |
+| `src/manage.ts`       | Adding and removing methods, recovery codes (R5 to R8)        |
+| `src/account-lock.ts` | Runs the changes to one account one at a time                 |
+| `src/crypto/`         | Codes, recovery codes and encryption, without storage         |
+| `src/testing/`        | `authreload/testing`: helpers for an app's tests              |
+| `tests/`              | Tests of the rules, the security requirements and the package |
+| `docs/v1-goals.md`    | What version 1 has to do                                      |
+| `README.md`           | The npm page. For people who use the library.                 |
+| `llms.txt`            | The complete guide in the package, for people and AI agents   |
+| `DEVELOPMENT.md`      | For people who work on the library: setup, scripts, releasing |
+| `SECURITY.md`         | Supported versions, and how to report a problem               |
+| `.github/workflows/`  | CI. It never publishes: the owner does that by hand           |
+| `../authreload-ui/`   | The website, its own repository. Do not change it from here.  |
 
 MoneyReload and TradingReload, in the folders next to `AuthReload`, show how things work today. They are **read only**
 when working here. Never open or copy their `.env` files.
@@ -43,6 +46,9 @@ when working here. Never open or copy their `.env` files.
 - **No new runtime dependency.** `@simplewebauthn/server` is the only one, and `tests/package.test.ts` checks it.
 - **Nothing of one app in here.** No Express, Mongoose or app names. The app connects its own through the interfaces.
 - **Count a try before checking it**, and make every "works once" step one atomic store operation.
+- **Change an account only inside `changeAccount`** (`src/account-lock.ts`): its methods, recovery codes and password. Look at the
+  account again inside, and remove open challenges after saving.
+- **Only `true` from an app's function is a yes.** Check it with `isYes`.
 - **Compare secrets in constant time**, and let every refusal that a stranger can see look the same.
 - **Never put a password, code, ticket or secret in a log or an error message.**
 - No `any`, no `console`, no default exports. Imports end in `.js`.
@@ -51,7 +57,8 @@ when working here. Never open or copy their `.env` files.
 ## Tests
 
 - Tests of one file sit beside it as `src/**/*.test.ts`. The rules are in `tests/rules.test.ts`, and the security
-  requirements in `tests/security.test.ts`. They use only the public API, with real passkey answers from
+  requirements in `tests/security.test.ts`. Requests that overlap and mistakes in the app's setup are in
+  `tests/hardening.test.ts`. They use only the public API, with real passkey answers from
   `tests/support/software-passkey.ts`.
 - Every rule needs a test for what it accepts and one for each thing it refuses. Start the name with the rule:
   `R4 refuses a code alone`.
@@ -66,4 +73,5 @@ when working here. Never open or copy their `.env` files.
   their AI agents read. `llms.txt` says the same, and a test checks that it names every function and error code.
 - `README.md` is right, and has only what a user of the package needs. Scripts, repository layout and plans go into
   `DEVELOPMENT.md` or `docs/`. Do not describe a feature as working before it is.
+- Since 1.0.0, a new error code, a new function in `AuthStore` or a removed one breaks apps and needs a major version. Ask first.
 - Commit, push, tag or publish **only when the owner asks for it**.

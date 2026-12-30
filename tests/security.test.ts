@@ -6,6 +6,7 @@ import {
   codeFrom,
   createApp,
   expectRefusal,
+  KEY,
   LOCAL_ORIGIN,
   NEW_PASSWORD,
   ORIGIN,
@@ -523,7 +524,7 @@ describe("settings", () => {
     createAuthReload({
       appName: "Example",
       origins: [ORIGIN],
-      encryptionKey: "k".repeat(32),
+      encryptionKey: KEY,
       store: app.store,
       passwords: { hash: vi.fn(), verify: vi.fn() },
       sessions: { endAll: vi.fn(), endOthers: vi.fn() },
@@ -537,6 +538,10 @@ describe("settings", () => {
     { origins: ["http://app.example.com"] },
     { origins: ["*"] },
     { encryptionKey: "short" },
+    { encryptionKey: "k".repeat(64) },
+    { encryptionKey: "changeme".slice(0, 5).repeat(8) },
+    { previousEncryptionKeys: ["short"] },
+    { previousEncryptionKeys: "x".repeat(32) as unknown as string[] },
     { encryptionKey: undefined as unknown as string },
     { appName: "" },
   ])("refuses %j", (options) => {

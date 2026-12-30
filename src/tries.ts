@@ -1,4 +1,4 @@
-import type { Context } from "./context.js";
+import { isYes, type Context } from "./context.js";
 import { AuthError, isAuthError } from "./errors.js";
 
 const MINUTE_MS = 60_000;
@@ -45,7 +45,7 @@ async function countTry(ctx: Context, limit: Limit, userId: string): Promise<Dat
     }
     const count = tries?.count ?? 0;
     const lockedUntil = lockAfter(limit, count + 1);
-    if (await ctx.store.saveTries(key, count, { count: count + 1, lockedUntil })) {
+    if (isYes(await ctx.store.saveTries(key, count, { count: count + 1, lockedUntil }))) {
       return lockedUntil;
     }
   }

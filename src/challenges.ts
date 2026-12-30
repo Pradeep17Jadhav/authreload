@@ -1,8 +1,8 @@
 import { createHash, randomBytes } from "node:crypto";
 import { requireText, type Context } from "./context.js";
-import { AuthError } from "./errors.js";
+import { AuthError, type AuthErrorCode } from "./errors.js";
 import type { ProofAction, Ticket } from "./types.js";
-import type { StoredChallenge } from "./store.js";
+import type { AuthAccount, StoredChallenge } from "./store.js";
 
 const MINUTE_MS = 60_000;
 export const CHALLENGE_MS = 5 * MINUTE_MS;
@@ -40,6 +40,35 @@ export async function openChallenge(
   const id = hashTicket(ticket);
   await ctx.store.addChallenge({ id, userId, purpose, data: data ?? null, expiresAt });
   return { ticket, expiresAt };
+}
+
+/** Ends a challenge that must not be answered. */
+export async function dropChallenge(ctx: Context, ticket: string): Promise<void> {
+  await ctx.store.takeChallenge(hashTicket(ticket));
+}
+
+/**
+ * Opens a challenge for somebody who has just proven something. `account` is what the proof was checked
+ * against.
+ *
+ * Checking a password takes a moment, and it can be replaced in that moment. Changing it saves the new
+ * hash first and removes the challenges second. So either the new hash is seen here, or the challenge
+ * is removed there.
+ */
+export async function openProvenChallenge(
+  ctx: Context,
+  account: AuthAccount,
+  challenge: Omit<NewChallenge, "userId">,
+  refusal: AuthErrorCode = "invalid_ticket"
+): Promise<Ticket> {
+  const { userId, passwordHash } = account;
+  const opened = await openChallenge(ctx, { ...challenge, userId });
+  const current = await ctx.store.getAccount(userId);
+  if (current?.passwordHash !== passwordHash) {
+    await dropChallenge(ctx, opened.ticket);
+    throw new AuthError(refusal);
+  }
+  return opened;
 }
 
 function check(challenge: StoredChallenge | null, purposes: readonly Purpose[]): StoredChallenge {

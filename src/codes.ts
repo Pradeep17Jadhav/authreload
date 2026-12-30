@@ -1,9 +1,13 @@
 import { randomBytes } from "node:crypto";
-import type { Context } from "./context.js";
+import { changeAccount } from "./account-lock.js";
+import { isYes, type Context } from "./context.js";
 import { hashRecoveryCode, newRecoveryCodes } from "./crypto/recovery-codes.js";
 import { findStep, SECRET_BYTES } from "./crypto/totp.js";
 import { AuthError } from "./errors.js";
 import type { StoredAuthenticator } from "./store.js";
+
+/** 80 bits, the shortest that authenticator apps were ever given. */
+const MIN_LEGACY_BYTES = 10;
 
 /** Authenticator codes and recovery codes. Callers run these inside `limitTries`. */
 
@@ -12,10 +16,29 @@ export function newSecret(ctx: Context, userId: string): { secret: Uint8Array; s
   return { secret, sealed: ctx.secretBox.seal(secret, userId) };
 }
 
-async function openSecret(ctx: Context, userId: string, sealed: string): Promise<Uint8Array> {
+/** Checked because everybody could work out the codes of an empty secret. */
+async function readLegacySecret(
+  read: NonNullable<Context["readLegacySecret"]>,
+  sealed: string,
+  userId: string
+): Promise<Uint8Array> {
+  const secret: unknown = await read(sealed, userId);
+  if (!(secret instanceof Uint8Array) || secret.length < MIN_LEGACY_BYTES) {
+    throw new TypeError("`readLegacySecret` did not return the bytes of a secret.");
+  }
+  return secret;
+}
+
+export async function openSecret(
+  ctx: Context,
+  userId: string,
+  sealed: string
+): Promise<Uint8Array> {
   try {
     if (ctx.secretBox.isSealed(sealed)) return ctx.secretBox.open(sealed, userId);
-    if (ctx.readLegacySecret) return await ctx.readLegacySecret(sealed, userId);
+    if (ctx.readLegacySecret) {
+      return await readLegacySecret(ctx.readLegacySecret, sealed, userId);
+    }
   } catch (cause) {
     throw new AuthError("authenticator_unreadable", { cause });
   }
@@ -40,12 +63,21 @@ async function matchCode(
 
   return {
     async use() {
-      if (!(await ctx.store.takeAuthenticatorStep(userId, step))) throw new AuthError("wrong_code");
-      if (!ctx.secretBox.isSealed(authenticator.secret)) {
+      const take = async (): Promise<void> => {
+        const isTaken = isYes(await ctx.store.takeAuthenticatorStep(userId, step));
+        if (!isTaken) throw new AuthError("wrong_code");
+      };
+      if (ctx.secretBox.isCurrent(authenticator.secret, userId)) return take();
+
+      // Saving it with the new key or format replaces the whole record, so the app must not be another one by now.
+      await changeAccount(ctx, userId, async () => {
+        const current = await ctx.store.getAuthenticator(userId);
+        if (current?.secret !== authenticator.secret) throw new AuthError("wrong_code");
+        await take();
         const sealed = ctx.secretBox.seal(secret, userId);
         const { createdAt } = authenticator;
         await ctx.store.saveAuthenticator(userId, { secret: sealed, lastStep: step, createdAt });
-      }
+      });
     },
   };
 }
@@ -57,7 +89,7 @@ export async function useCode(ctx: Context, userId: string, code: string): Promi
 }
 
 export async function useRecoveryCode(ctx: Context, userId: string, code: string): Promise<void> {
-  const wasThere = await ctx.store.takeRecoveryCode(userId, hashRecoveryCode(code));
+  const wasThere = isYes(await ctx.store.takeRecoveryCode(userId, hashRecoveryCode(code)));
   if (!wasThere) throw new AuthError("wrong_code");
 }
 

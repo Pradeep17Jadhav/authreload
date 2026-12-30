@@ -3,8 +3,6 @@
 Sign-in rules for Node.js apps: passkeys, passwords with authenticator codes, and recovery codes, in one small library
 that works with your own database.
 
-> **Early version.** Everything below works, but the API can still change before 1.0.0.
-
 - **Source:** [github.com/Pradeep17Jadhav/authreload](https://github.com/Pradeep17Jadhav/authreload)
 - **Full guide:** [`llms.txt`](https://github.com/Pradeep17Jadhav/authreload/blob/main/llms.txt), also in the package. It
   covers every function and error, for you and for your AI agent.
@@ -16,6 +14,9 @@ that works with your own database.
 - **Safe password changes and resets** that work without sending email.
 - **Recovery codes** for a lost phone. Each works once.
 - **Protection against guessing:** limits for each account, single-use codes and short-lived tickets.
+- **Safe with a lost device:** removing a sign-in method also ends every step that was started with it.
+- **Safe when requests overlap:** changes to one account run one at a time.
+- **Replaceable encryption key:** a new key can take over while saved authenticator apps keep working.
 - **Your database, your users:** you provide a few functions to read and save, and nothing has to move.
 - **Fixed rules:** the security rules are not options, so every app that uses the library behaves the same.
 - **One dependency:** [`@simplewebauthn/server`](https://simplewebauthn.dev), which checks the passkeys.
@@ -90,6 +91,9 @@ if (step.status === "setup_required") {
 
 Create your own session when you get a `userId`.
 
+The settings are checked when the server starts: a missing function, a wrong address or a key that is not random throws a
+`TypeError`.
+
 ## Functions
 
 | For                    | Functions                                                                                                                                                                                 |
@@ -135,7 +139,13 @@ try {
 ## What stays in your app
 
 `authreload` decides whether somebody has proven who they are. Your app keeps its users, sessions, HTTP routes and pages. It
-also needs a limit per IP address on its public endpoints, because wrong passwords are not counted per account.
+also needs a limit per IP address on its public endpoints, because wrong passwords are not counted per account. The
+[full guide](https://github.com/Pradeep17Jadhav/authreload/blob/main/llms.txt) lists everything an app must do.
+
+## Versions
+
+The [changelog](https://github.com/Pradeep17Jadhav/authreload/blob/main/CHANGELOG.md) has every change. Version 0.1.0 has
+security problems that 1.0.0 fixes, so please update.
 
 ## Contact
 

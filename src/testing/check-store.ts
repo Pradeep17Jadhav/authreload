@@ -20,6 +20,11 @@ function expect(isRight: boolean, message: string): void {
   if (!isRight) throw new Error(message);
 }
 
+/** Functions that say whether they did something must say it with `true` or `false`, and nothing else. */
+function expectNo(name: string, answer: unknown, message: string): void {
+  expect(answer === false, `${name}: ${message} It must resolve with false.`);
+}
+
 /** Runs the same call many times at once, and expects that exactly one succeeds. */
 async function expectOne(name: string, call: () => Promise<unknown>): Promise<void> {
   const results = await Promise.all(Array.from({ length: AT_ONCE }, call));
@@ -91,6 +96,13 @@ async function checkPasskeys({ store, userId, otherUserId }: CheckStoreInput): P
   expect(kept !== null, "removePasskey: must not remove another user's passkey.");
   await store.removePasskey(userId, passkey.id);
   expect((await store.getPasskey(passkey.id)) === null, "removePasskey: did not remove it.");
+
+  // Credential ids are base64url, where upper and lower case are different letters.
+  const lower = { ...newPasskey(userId), id: `check-${randomUUID()}` };
+  await store.addPasskey(lower);
+  const upper = await store.getPasskey(lower.id.toUpperCase());
+  await store.removePasskey(userId, lower.id);
+  expect(upper === null, "getPasskey: must tell upper and lower case apart.");
 }
 
 async function checkAuthenticator({ store, userId }: CheckStoreInput): Promise<void> {
@@ -108,6 +120,8 @@ async function checkAuthenticator({ store, userId }: CheckStoreInput): Promise<v
   await store.removeAuthenticator(userId);
   const removed = await store.getAuthenticator(userId);
   expect(removed === null, "removeAuthenticator: did not remove it.");
+  const step = await store.takeAuthenticatorStep(userId, 7);
+  expectNo("takeAuthenticatorStep", step, "accepted a step without an authenticator.");
 }
 
 async function checkRecoveryCodes(input: CheckStoreInput): Promise<void> {
@@ -135,6 +149,9 @@ async function checkTries({ store }: CheckStoreInput): Promise<void> {
   expectSame("getTries", await store.getTries(key), second);
   await store.clearTries(key);
   expect((await store.getTries(key)) === null, "clearTries: did not delete the record.");
+  const late = await store.saveTries(key, 2, second);
+  await store.clearTries(key);
+  expectNo("saveTries", late, "saved over a count that is not there anymore.");
 }
 
 async function checkChallenges({ store, userId, otherUserId }: CheckStoreInput): Promise<void> {

@@ -223,7 +223,8 @@ export interface AuthReload {
 
   /**
    * Starts adding an authenticator app to a signed-in user, or replacing the one they have. The old one
-   * works until {@link finishAddAuthenticator} succeeds.
+   * works until {@link finishAddAuthenticator} succeeds. Then every other step that the user has started
+   * and not finished ends.
    *
    * Accepts the same proof as {@link startAddPasskey}.
    *
@@ -240,7 +241,8 @@ export interface AuthReload {
   finishAddAuthenticator(input: CodeAnswer & UserInput): Promise<MethodAdded>;
 
   /**
-   * Removes a passkey. Accepts a passkey, or the password with a code or recovery code.
+   * Removes a passkey. Accepts a passkey, or the password with a code or recovery code. Every step that
+   * the user has started and not finished ends, so that a lost device cannot add another method.
    *
    * @throws `last_method`, `method_not_found`, and the refusals of the proof
    */
@@ -248,6 +250,7 @@ export interface AuthReload {
 
   /**
    * Removes the authenticator app. Accepts a passkey, or the password with a code or recovery code.
+   * Every step that the user has started and not finished ends.
    *
    * @throws `last_method`, `method_not_found`, and the refusals of the proof
    */
@@ -255,7 +258,7 @@ export interface AuthReload {
 
   /**
    * Creates 8 new recovery codes. All earlier ones stop working. Accepts a passkey, or the password with
-   * a code or recovery code.
+   * a code or recovery code. Every step that the user has started and not finished ends.
    *
    * @returns The codes. Show them once: they are not saved in a readable form.
    * @throws The refusals of the proof
@@ -287,7 +290,7 @@ const bind =
 /**
  * Connects AuthReload to your app. Call it once, when the server starts, and share the result.
  *
- * @throws `TypeError` when a setting is missing or wrong
+ * @throws `TypeError` when a setting or one of your functions is missing or wrong
  * @example
  * ```ts
  * import { createAuthReload } from "authreload";

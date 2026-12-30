@@ -5,7 +5,14 @@ import {
   verifyAuthenticationResponse,
   verifyRegistrationResponse,
 } from "@simplewebauthn/server";
-import { CHALLENGE_MS, openChallenge, takeChallenge, type Purpose } from "./challenges.js";
+import { decodeClientDataJSON } from "@simplewebauthn/server/helpers";
+import {
+  CHALLENGE_MS,
+  openChallenge,
+  openProvenChallenge,
+  takeChallenge,
+  type Purpose,
+} from "./challenges.js";
 import { requireSite, type Context } from "./context.js";
 import { AuthError } from "./errors.js";
 import type { AuthAccount, StoredPasskey } from "./store.js";
@@ -21,15 +28,32 @@ import type {
  * Node.js version, and a passkey made on one server must work on every other.
  */
 const ALGORITHMS = [-8, -7, -257];
+/** How a passkey can be reached, as the WebAuthn standard names it. */
+const TRANSPORTS = ["ble", "cable", "hybrid", "internal", "nfc", "smart-card", "usb"] as const;
 const DEFAULT_NAME = "Passkey";
 const MAX_NAME_LENGTH = 100;
 
 const toDescriptor = ({ id, transports }: StoredPasskey) => ({ id, transports });
 
+/** The known ones only: the browser's list is not signed, so it can be anything. */
+function knownTransports(given: unknown): string[] {
+  return Array.isArray(given) ? TRANSPORTS.filter((transport) => given.includes(transport)) : [];
+}
+
 /** The library throws on every mismatch. `cause` tells the developer which one it was. */
 const refuse = (cause: unknown): never => {
   throw new AuthError("passkey_refused", { cause });
 };
+
+/**
+ * Refuses an answer that was given while the website was shown inside another one, where somebody can
+ * be tricked into confirming. The WebAuthn library refuses it only if the browser names the other
+ * website, which not every browser does.
+ */
+function refuseFramed({ response }: { response: { clientDataJSON: string } }): void {
+  const { crossOrigin } = decodeClientDataJSON(response.clientDataJSON);
+  if (crossOrigin) refuse(new Error("The answer was given inside another website."));
+}
 
 /**
  * Asks for a passkey. Without `owner` it names no passkeys, so it needs no username and says nothing
@@ -72,7 +96,9 @@ export async function acceptPasskey(
   if (typeof passkeyId !== "string") throw new AuthError("passkey_refused");
   const passkey = await ctx.store.getPasskey(passkeyId);
   const isExpected =
-    passkey?.rpId === site.rpId && (expectedUserId === null || passkey.userId === expectedUserId);
+    passkey?.id === passkeyId &&
+    passkey.rpId === site.rpId &&
+    (expectedUserId === null || passkey.userId === expectedUserId);
   if (!isExpected) throw new AuthError("passkey_refused");
 
   const { verified, authenticationInfo } = await verifyAuthenticationResponse({
@@ -88,6 +114,7 @@ export async function acceptPasskey(
     },
   }).catch(refuse);
   if (!verified) throw new AuthError("passkey_refused");
+  refuseFramed(response);
 
   // The store returns no account for somebody who may not sign in anymore.
   if (!(await ctx.store.getAccount(passkey.userId))) throw new AuthError("passkey_refused");
@@ -123,8 +150,7 @@ export async function askForNewPasskey(
     authenticatorSelection: { residentKey: "required", userVerification: "required" },
     supportedAlgorithmIDs: ALGORITHMS,
   });
-  const { userId } = account;
-  const ticket = await openChallenge(ctx, { purpose, userId, data: options.challenge });
+  const ticket = await openProvenChallenge(ctx, account, { purpose, data: options.challenge });
   return { ...ticket, options };
 }
 
@@ -155,6 +181,7 @@ export async function acceptNewPasskey(
     supportedAlgorithmIDs: ALGORITHMS,
   }).catch(refuse);
   if (!verified) throw new AuthError("passkey_refused");
+  refuseFramed(response);
 
   const { credential, credentialBackedUp } = registrationInfo;
   return {
@@ -162,7 +189,7 @@ export async function acceptNewPasskey(
     userId,
     publicKey: Buffer.from(credential.publicKey).toString("base64url"),
     counter: credential.counter,
-    transports: response.response.transports ?? [],
+    transports: knownTransports(response.response.transports),
     rpId: site.rpId,
     name,
     backedUp: credentialBackedUp,

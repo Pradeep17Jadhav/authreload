@@ -12,11 +12,11 @@ export interface Methods {
  * Whether a passkey counts as a method here.
  *
  * One made on `localhost` cannot be used on the public website, so counting it there could lock its
- * owner out. Any other passkey counts, even if its host is missing from `origins`: otherwise a
- * forgotten setting would make a password alone enough again.
+ * owner out. Any other passkey counts, even if its host is missing from `origins` or only `localhost`
+ * is in there: otherwise a wrong setting would make a password alone enough again.
  */
 export function counts(ctx: Context, { rpId }: StoredPasskey): boolean {
-  return isLocalHost(rpId) !== ctx.isPublic;
+  return !isLocalHost(rpId) || !ctx.isPublic;
 }
 
 export async function loadMethods(ctx: Context, userId: string): Promise<Methods> {

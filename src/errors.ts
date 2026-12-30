@@ -5,7 +5,7 @@ const MESSAGES = {
   wrong_credentials: "The account does not exist or the password is wrong.",
   wrong_password: "The current password is wrong.",
   wrong_code: "The code is wrong or was already used.",
-  codes_locked: "Too many wrong tries. Codes are locked until `retryAt`.",
+  codes_locked: "Too many wrong tries, or too many changes at once. Try again at `retryAt`.",
   passkey_refused: "The passkey was not accepted.",
   invalid_ticket: "The ticket is unknown, expired, already used or meant for something else.",
   proof_not_accepted: "This kind of proof is not enough for this action.",
@@ -16,7 +16,7 @@ const MESSAGES = {
   too_many_passkeys: "The account already has the highest number of passkeys.",
   passkey_exists: "This passkey is already saved.",
   authenticator_unreadable:
-    "The saved authenticator secret cannot be decrypted. Was `encryptionKey` changed?",
+    "The saved authenticator secret cannot be decrypted. Is a key missing in `previousEncryptionKeys`?",
 } as const;
 
 /**
@@ -29,7 +29,7 @@ const MESSAGES = {
  * | `wrong_credentials` | Unknown account or wrong password, never which one | 401 |
  * | `wrong_password` | Wrong current password of a signed-in user | 422 |
  * | `wrong_code` | Wrong or used code, or recovery code | 422 |
- * | `codes_locked` | Too many wrong tries, see {@link AuthError.retryAt} | 429 |
+ * | `codes_locked` | Too many wrong tries or changes at once, see {@link AuthError.retryAt} | 429 |
  * | `passkey_refused` | The passkey was not accepted | 422 |
  * | `invalid_ticket` | Expired, used or unknown ticket: start the step again | 410 |
  * | `proof_not_accepted` | The rules do not allow this proof for this action | 403 |
