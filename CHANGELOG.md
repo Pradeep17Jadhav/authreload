@@ -5,7 +5,10 @@ versions follow [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
 
-Nothing yet.
+### Changed
+
+- The README and the npm page link to the website, [authreload.pradeepjadhav.com](https://authreload.pradeepjadhav.com), with
+  guides and a demo.
 
 ## [1.0.0] - 2026-12-30
 

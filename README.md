@@ -3,6 +3,8 @@
 Sign-in rules for Node.js apps: passkeys, passwords with authenticator codes, and recovery codes, in one small library
 that works with your own database.
 
+- **Website:** [authreload.pradeepjadhav.com](https://authreload.pradeepjadhav.com), with
+  [guides](https://authreload.pradeepjadhav.com/docs) and a [demo](https://authreload.pradeepjadhav.com/demo) to try the rules
 - **Source:** [github.com/Pradeep17Jadhav/authreload](https://github.com/Pradeep17Jadhav/authreload)
 - **Full guide:** [`llms.txt`](https://github.com/Pradeep17Jadhav/authreload/blob/main/llms.txt), also in the package. It
   covers every function and error, for you and for your AI agent.
