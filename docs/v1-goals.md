@@ -7,7 +7,7 @@ disagree, one of them is wrong, and the owner decides which. Change a rule here 
 
 ## Why it exists
 
-MoneyReload and TradingReload each have their own copy of the same sign-in logic, and the copies already behave
+MoneyReload and TradingReload each had their own copy of the same sign-in logic, and the copies already behaved
 differently. AuthReload holds that logic once, with its tests, so that both apps follow the same rules.
 
 It is one shared library, not one shared login. Each app keeps its own users, database, sessions and pages.
@@ -174,10 +174,10 @@ test helpers check this, because a store that gets it wrong still looks fine in 
 ## Existing users must not notice the move
 
 - Both apps keep their records. No passkey or authenticator app has to be set up again.
-- Each app encrypts its authenticator secrets in its own way today. The app can pass a function that reads the old
-  format, and the secret is saved in the new format after the next right code.
-- TradingReload has no recovery codes yet. Its users have to create them once after signing in. Until then, R4 with a
-  code cannot work for them, so the app has to ask for this clearly.
+- Before the move, each app encrypted its authenticator secrets in its own way. The app can pass a function
+  that reads the old format, and the secret is saved in the new format after the next right code.
+- TradingReload had no recovery codes before the move. Its users have to create them once after signing in. Until then,
+  R4 with a code cannot work for them, so the app has to ask for this clearly.
 
 ## Quality
 
@@ -203,7 +203,7 @@ needs a new major version if it breaks an app.
 
 | #   | Question                                                                                                  | Decision                                                                                                     |
 | --- | --------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| Q1  | Today both servers have a setting that turns the second step off. Keep it?                                | No. Offer a function instead that the owner runs on the server to clear one user's methods.                  |
+| Q1  | Both servers had a setting that turns the second step off. Keep it?                                       | No. Offer a function instead that the owner runs on the server to clear one user's methods.                  |
 | Q2  | Is the user signed in right after replacing a forgotten password? TradingReload does it, MoneyReload not. | No. They sign in with the new password or a passkey.                                                         |
 | Q3  | How long do codes lock for a forgotten password after 5 wrong tries?                                      | 1 hour, then twice as long each time, up to 24 hours, as in MoneyReload. TradingReload allows 5 tries a day. |
 | Q4  | Does a passkey made on `localhost` count as a method on the live site?                                    | No, as in TradingReload. It cannot be used there, so counting it could lock the owner out.                   |

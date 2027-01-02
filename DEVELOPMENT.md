@@ -56,39 +56,14 @@ The owner publishes to npm by hand, because npm asks for their passkey. No workf
 anywhere. npm needs no git tag. Each version still gets one, pushed **after** publishing, so that it marks exactly the code that
 is on npm.
 
-### 1.0.0
-
-`package.json` and `CHANGELOG.md` have this version already, so **do not run `npm version`**: it would go on to the next one.
-
-1. If the release is not today, correct the date of 1.0.0 in `CHANGELOG.md`.
-2. Commit everything on `main`, run `git push`, and wait until CI passes.
-3. Publish from that commit, with nothing uncommitted:
-
-   ```bash
-   npm login
-   npm publish
-   ```
-
-   Both ask for the passkey in the browser. `npm publish` runs `verify` first, which also makes a fresh build.
-
-4. Check that `npm view authreload version` says `1.0.0`.
-5. Tag the same commit and push the tag:
-
-   ```bash
-   git tag -a v1.0.0 -m "1.0.0"
-   git push origin v1.0.0
-   ```
-
-6. Update both apps and the website to 1.0.0.
-
-### Every later release
-
 1. Move the `[Unreleased]` entries in `CHANGELOG.md` under the new version and date, and commit.
 2. On `main`, with nothing uncommitted, run `npm version patch` (or `minor`, `major`). It runs `verify`, then commits and
    tags the version on your computer.
 3. Run `git push`, which leaves the tag out, and wait until CI passes.
-4. Run `npm login` and `npm publish`, and check `npm view authreload version`.
+4. Run `npm login` and `npm publish`. Both ask for the passkey in the browser, and `npm publish` runs `verify` again. Then check
+   `npm view authreload version`.
 5. Run `git push origin v<version>`.
+6. Update both apps and the website to the new version.
 
 CI checks every pushed tag, and fails if it is not the version in `package.json`. A published version cannot be replaced. Fix a
 mistake with a new version.

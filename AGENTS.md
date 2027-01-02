@@ -25,6 +25,10 @@ TradingReload. It is published to npm as `authreload`.
 | `src/passwords.ts`    | R3 and R4                                                     |
 | `src/manage.ts`       | Adding and removing methods, recovery codes (R5 to R8)        |
 | `src/account-lock.ts` | Runs the changes to one account one at a time                 |
+| `src/passkeys.ts`     | Asking for passkeys and checking the answers                  |
+| `src/codes.ts`        | Checking codes and recovery codes, and using them up          |
+| `src/challenges.ts`   | Tickets: what each is for, and how long it lasts              |
+| `src/tries.ts`        | Counting wrong tries, and the locks                           |
 | `src/crypto/`         | Codes, recovery codes and encryption, without storage         |
 | `src/testing/`        | `authreload/testing`: helpers for an app's tests              |
 | `tests/`              | Tests of the rules, the security requirements and the package |
@@ -36,7 +40,7 @@ TradingReload. It is published to npm as `authreload`.
 | `.github/workflows/`  | CI. It never publishes: the owner does that by hand           |
 | `../authreload-ui/`   | The website, its own repository. Do not change it from here.  |
 
-MoneyReload and TradingReload, in the folders next to `AuthReload`, show how things work today. They are **read only**
+MoneyReload and TradingReload, in the folders next to `AuthReload`, both use the published package. They are **read only**
 when working here. Never open or copy their `.env` files.
 
 ## Rules for the code

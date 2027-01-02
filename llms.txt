@@ -296,7 +296,7 @@ app.use((error, request, response, next) => {
 - 10 wrong tries in a row lock codes and passwords of a known user for 15 minutes, then twice as long each time, up to 24 hours.
 - Forgotten passwords have their own count: 5 tries, then 1 hour, doubling up to 24 hours.
 - A lock never blocks a passkey.
-- Tickets work once and last 5 minutes, or 10 for setting up. All open tickets of a user end when the password changes, a method
+- Tickets work once and last 5 minutes. The one from `setup_required` and those for an authenticator app last 10. All open tickets of a user end when the password changes, a method
   is removed, the authenticator app is replaced or the recovery codes are renewed.
 - Changes to one account run one at a time. `resetPasswordWithCodes` answers a refusal at least 250 ms after hashing.
 - Wrong passwords in `signInWithPassword` are not counted. Limit them per IP address.

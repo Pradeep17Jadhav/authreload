@@ -9,6 +9,9 @@ versions follow [Semantic Versioning](https://semver.org).
 
 - The README and the npm page link to the website, [authreload.pradeepjadhav.com](https://authreload.pradeepjadhav.com), with
   guides and a demo.
+- `llms.txt` says exactly which tickets last 10 minutes: the one from `setup_required`, and those for an authenticator app. All
+  others last 5, also when a passkey is added.
+- The comments that editors show say that `clearMethods` ends sessions too, and when `authenticator_unreadable` is thrown.
 
 ## [1.0.0] - 2026-12-30
 
