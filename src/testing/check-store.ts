@@ -13,7 +13,6 @@ export interface CheckStoreInput {
   otherUserId: string;
 }
 
-/** How many requests try the same thing at once. */
 const AT_ONCE = 10;
 
 function expect(isRight: boolean, message: string): void {
@@ -25,7 +24,6 @@ function expectNo(name: string, answer: unknown, message: string): void {
   expect(answer === false, `${name}: ${message} It must resolve with false.`);
 }
 
-/** Runs the same call many times at once, and expects that exactly one succeeds. */
 async function expectOne(name: string, call: () => Promise<unknown>): Promise<void> {
   const results = await Promise.all(Array.from({ length: AT_ONCE }, call));
   const succeeded = results.filter((result) => result !== null && result !== false).length;

@@ -42,7 +42,6 @@ export async function openChallenge(
   return { ticket, expiresAt };
 }
 
-/** Ends a challenge that must not be answered. */
 export async function dropChallenge(ctx: Context, ticket: string): Promise<void> {
   await ctx.store.takeChallenge(hashTicket(ticket));
 }

@@ -37,7 +37,6 @@ export function createMemoryStore(): MemoryStore {
   /** Copies, so that nobody can change a saved record from outside. */
   const copy = <T>(record: T | undefined): T | null =>
     record === undefined ? null : structuredClone(record);
-  /** Runs at once, and turns the result into a promise. */
   const reply = <T>(value: T): Promise<T> => Promise.resolve(value);
   const done = (): Promise<void> => Promise.resolve();
 

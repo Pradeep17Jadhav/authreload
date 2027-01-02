@@ -36,7 +36,6 @@ export function wrongCode(secret: string): string {
   return ["000000", "111111", "222222", "333333"].find((code) => !right.includes(code)) ?? "";
 }
 
-/** Expects a refusal with this code. */
 export async function expectRefusal(promise: Promise<unknown>, code: AuthErrorCode): Promise<void> {
   await expect(promise).rejects.toMatchObject({ name: "AuthError", code });
 }

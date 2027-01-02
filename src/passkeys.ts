@@ -40,7 +40,7 @@ function knownTransports(given: unknown): string[] {
   return Array.isArray(given) ? TRANSPORTS.filter((transport) => given.includes(transport)) : [];
 }
 
-/** The library throws on every mismatch. `cause` tells the developer which one it was. */
+/** The WebAuthn library throws on every mismatch. `cause` tells the developer which one it was. */
 const refuse = (cause: unknown): never => {
   throw new AuthError("passkey_refused", { cause });
 };

@@ -2,7 +2,6 @@ import { isLocalHost, requireAccount, type Context } from "./context.js";
 import type { StoredAuthenticator, StoredPasskey } from "./store.js";
 import type { MethodOverview, UserInput } from "./types.js";
 
-/** The sign-in methods of one user. */
 export interface Methods {
   passkeys: StoredPasskey[];
   authenticator: StoredAuthenticator | null;

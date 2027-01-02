@@ -39,7 +39,7 @@ const MESSAGES = {
  * | `last_method` | The last sign-in method cannot be removed | 409 |
  * | `too_many_passkeys` | The account already has 10 passkeys | 409 |
  * | `passkey_exists` | The passkey is already saved | 409 |
- * | `authenticator_unreadable` | `encryptionKey` changed: a setup mistake, not the user's | 500 |
+ * | `authenticator_unreadable` | No key fits the saved secret: a setup mistake, not the user's | 500 |
  */
 export type AuthErrorCode = keyof typeof MESSAGES;
 

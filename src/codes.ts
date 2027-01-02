@@ -9,8 +9,6 @@ import type { StoredAuthenticator } from "./store.js";
 /** 80 bits, the shortest that authenticator apps were ever given. */
 const MIN_LEGACY_BYTES = 10;
 
-/** Authenticator codes and recovery codes. Callers run these inside `limitTries`. */
-
 export function newSecret(ctx: Context, userId: string): { secret: Uint8Array; sealed: string } {
   const secret = randomBytes(SECRET_BYTES);
   return { secret, sealed: ctx.secretBox.seal(secret, userId) };
@@ -69,7 +67,7 @@ async function matchCode(
       };
       if (ctx.secretBox.isCurrent(authenticator.secret, userId)) return take();
 
-      // Saving it with the new key or format replaces the whole record, so the app must not be another one by now.
+      // Saving it with the new key or format replaces the whole record. By now, that can be another app.
       await changeAccount(ctx, userId, async () => {
         const current = await ctx.store.getAuthenticator(userId);
         if (current?.secret !== authenticator.secret) throw new AuthError("wrong_code");
@@ -82,6 +80,7 @@ async function matchCode(
   };
 }
 
+/** Call this inside `limitTries`, like the two functions after it. */
 export async function useCode(ctx: Context, userId: string, code: string): Promise<void> {
   const authenticator = await ctx.store.getAuthenticator(userId);
   if (!authenticator) throw new AuthError("method_not_found");

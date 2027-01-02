@@ -10,7 +10,6 @@ const MIN_KEY_CHARACTERS = 6;
 /** Far above any real value. Keeps a huge request from reaching the password hash. */
 const MAX_TEXT_LENGTH = 4096;
 
-/** A website that may use passkeys. */
 export interface Site {
   origin: string;
   rpId: string;

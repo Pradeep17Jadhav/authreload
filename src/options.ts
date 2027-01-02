@@ -11,7 +11,7 @@ export interface PasswordFunctions {
   verify(password: string, passwordHash: string): Promise<boolean>;
 }
 
-/** How the app ends sessions. AuthReload calls these after a password changed. */
+/** How the app ends sessions. AuthReload calls these after a password changed and in `clearMethods`. */
 export interface SessionFunctions {
   /** Ends every session of the user. */
   endAll(userId: string): Promise<void>;
@@ -51,7 +51,7 @@ export interface AuthReloadOptions {
   store: AuthStore;
   /** Hashes and checks passwords, so that existing hashes keep working. */
   passwords: PasswordFunctions;
-  /** Ends sessions after a password changed. */
+  /** Ends sessions after a password changed or the sign-in methods were cleared. */
   sessions: SessionFunctions;
   /**
    * Only for an app that had authenticator codes before it used AuthReload. Gets a secret that

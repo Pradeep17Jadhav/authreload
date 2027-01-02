@@ -60,7 +60,7 @@ export const auth = createAuthReload({
     hash: (password) => bcrypt.hash(password, 12),
     verify: (password, hash) => bcrypt.compare(password, hash),
   },
-  sessions: { endAll, endOthers }, // Called after a password changed
+  sessions: { endAll, endOthers }, // Called after a password changed, and by `clearMethods`
 });
 ```
 
