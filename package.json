@@ -1,6 +1,6 @@
 {
   "name": "authreload",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Sign-in rules for Node.js apps: passkeys, passwords with authenticator codes, and recovery codes, on top of your own database.",
   "keywords": [
     "authentication",
